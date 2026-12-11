@@ -4,3 +4,8 @@
 #include "PatrolRouteComponent.h"
 
 // Nothing needed here: this component only stores data for the AI controller to read.
+
+UPatrolRouteComponent::UPatrolRouteComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+}
