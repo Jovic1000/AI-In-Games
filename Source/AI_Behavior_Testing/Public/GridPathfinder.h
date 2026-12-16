@@ -4,6 +4,7 @@
 // Place ONE in your level, on the floor, with rotation 0.
 
 #pragma once
+
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "GridPathfinder.generated.h"
@@ -34,7 +35,7 @@ public:
 
     // ---------- Pathfinding settings ----------
     UPROPERTY(EditAnywhere, Category = "Pathfinding")
-    bool bAllowDiagonal = true;
+    bool bAllowDiagonal = false;
 
     // 0 = Dijkstra, 1 = A*, more than 1 = greedy (faster, not always shortest)
     UPROPERTY(EditAnywhere, Category = "Pathfinding", meta = (ClampMin = "0.0"))

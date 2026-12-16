@@ -158,7 +158,7 @@ TArray<FVector> AGridPathfinder::FindPath(const FVector& WorldStart, const FVect
 
     // OPEN list as a heap: Open.HeapPush({ Index, F }, FLowestF())  and  Open.HeapPop(Entry, FLowestF())
     TArray<FOpenEntry> Open;
-
+    
     static const FIntPoint Directions[8] = {
         FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1),    // straight
         FIntPoint(1, 1), FIntPoint(1, -1), FIntPoint(-1, 1), FIntPoint(-1, -1)   // diagonal
@@ -169,56 +169,58 @@ TArray<FVector> AGridPathfinder::FindPath(const FVector& WorldStart, const FVect
     // TODO 1: put Start in OPEN with g = 0
     //         (set GCost for Start, then HeapPush it with f = Heuristic(Start, Goal))
     GCost[ToIndex(Start)] = 0;
-    Open.HeapPush({ ToIndex(Start), Heuristic(Start, Goal) }, FLowestF());
-
-
-    while (!(Open.IsEmpty()))
+    Open.HeapPush({ ToIndex(Start), Heuristic(Start, Goal)}, FLowestF());
+    
+    // TODO 2: while OPEN is not empty:
+    while (!Open.IsEmpty())
     {
+    //   a) HeapPop the entry with the lowest f into 'Current'
         FOpenEntry current;
-        //current = the cell in OPEN with the lowest f
         Open.HeapPop(current, FLowestF());
+    //   b) if that cell is already Closed, skip it (continue)
+        if (Closed[current.Index] == true) { continue; }
 
-        //if current is CLOSED : skip it
-        if (Closed[current.Index] == true) continue;
-
-        // mark current as CLOSED
+    //   c) mark it Closed, and add it to LastExplored (for drawing)
         Closed[current.Index] = true;
+        LastExplored.Add(current.F);
 
+    //   d) if it is the Goal: bFound = true and break
         if (ToCell(current.Index) == Goal)
         {
             bFound = true;
             break;
         }
-
-
-        for (int i = 0; i < NumDirections; i++)
+    //   e) for each of the NumDirections neighbours (Next = Cell + Directions[D]):
+        for(int d = 0; d < NumDirections; d++)
         {
-            if (IsBlocked(Directions[i]) || Closed[ToIndex(Directions[i])] == false)
+            FIntPoint currentCell = ToCell(current.Index);
+            FIntPoint nextCell = currentCell + Directions[d];
+    //        - skip it if IsBlocked(Next) or it is Closed
+            if (IsBlocked(nextCell) || Closed[ToIndex(nextCell)])
             {
+                continue;
+            }
+    //        - diagonal? skip it if either side cell is blocked (no corner cutting)
+            //if (bAllowDiagonal == true)
+            //{
+            //    
+            //}
+    //        - NewG = GCost of current + step cost (CellSize, or DiagonalCost * CellSize)
+            float StepCost = CellSize;
 
-                newG = g(current) + cost of the step
+            float newG = GCost[current.Index] + StepCost;
 
-                    if (newG < g(neighbour))
-                    {
-                        g(neighbour) = newG; parent(neighbour) = current
-                        put neighbour in OPEN with f = newG + h(neighbour)
-                        follow the parents back from Goal to Start, then reverse
-                    }
+    //        - if NewG < GCost of Next: update GCost and Parent, then HeapPush Next
+    //          with f = NewG + Heuristic(Next, Goal)
+            if (newG < GCost[ToIndex(nextCell)])
+            {
+                GCost[ToIndex(nextCell)] = newG;
+                Parent[ToIndex(nextCell)] = current.Index;
+
+                Open.HeapPush({ToIndex(nextCell), newG + Heuristic(nextCell, Goal)}, FLowestF());
             }
         }
     }
-
-    // TODO 2: while OPEN is not empty:
-    //   a) HeapPop the entry with the lowest f into 'Current'
-    //   b) if that cell is already Closed, skip it (continue)
-    //   c) mark it Closed, and add it to LastExplored (for drawing)
-    //   d) if it is the Goal: bFound = true and break
-    //   e) for each of the NumDirections neighbours (Next = Cell + Directions[D]):
-    //        - skip it if IsBlocked(Next) or it is Closed
-    //        - diagonal? skip it if either side cell is blocked (no corner cutting)
-    //        - NewG = GCost of current + step cost (CellSize, or DiagonalCost * CellSize)
-    //        - if NewG < GCost of Next: update GCost and Parent, then HeapPush Next
-    //          with f = NewG + Heuristic(Next, Goal)
 
     if (!bFound)
     {
@@ -228,6 +230,16 @@ TArray<FVector> AGridPathfinder::FindPath(const FVector& WorldStart, const FVect
     // TODO 3: build the path. Start at the Goal index, follow Parent[] until INDEX_NONE,
     //         adding CellToWorld(ToCell(Index)) each time. Then Algo::Reverse(Path).
     TArray<FVector> Path;
+
+    int i = ToIndex(Goal);
+    while (i != INDEX_NONE)
+    {
+        Path.Add(CellToWorld(ToCell(i)));
+        i = Parent[i];
+    }
+
+    Algo::Reverse(Path);
+
     return Path;
 }
 
